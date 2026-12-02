@@ -44,6 +44,7 @@ class AlbumServiceTest extends TestCase
         File::copy(test_path('fixtures/cover.png'), "$directory/cover.png");
         [$firstAlbum, $secondAlbum] = Album::factory()->createMany(2)->all();
         $this->imageStorage->expects('storeImage')->twice()->with("$directory/cover.png")->andReturn('cover.webp');
+        $this->allowFullScreenCoverGeneration();
 
         $this->service->trySetAlbumCoverFromDirectory($firstAlbum, $directory);
         $this->service->trySetAlbumCoverFromDirectory($secondAlbum, $directory);
@@ -61,6 +62,7 @@ class AlbumServiceTest extends TestCase
         [$firstAlbum, $secondAlbum] = Album::factory()->createMany(2)->all();
         $this->imageStorage->expects('storeImage')->with("$directory/cover.png")->andReturn('cover.webp');
         $this->imageStorage->expects('storeImage')->with("$directory/folder.png")->andReturn('folder.webp');
+        $this->allowFullScreenCoverGeneration();
 
         $this->service->trySetAlbumCoverFromDirectory($firstAlbum, $directory);
         File::move("$directory/cover.png", "$directory/folder.png");
@@ -255,5 +257,16 @@ class AlbumServiceTest extends TestCase
         $this->service->generateAlbumSmallCover($album);
 
         self::assertSame('small.webp', $album->refresh()->small_cover);
+    }
+
+    private function allowFullScreenCoverGeneration(): void
+    {
+        $this->imageStorage
+            ->allows('storeImage')
+            ->withArgs(
+                static fn (mixed $source, ?ImageWritingConfig $config = null, ?string $fileName = null): bool => str(
+                    $fileName,
+                )->endsWith('_fullscreen.webp'),
+            );
     }
 }
