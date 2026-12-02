@@ -126,6 +126,31 @@ class SongServiceTest extends TestCase
     }
 
     #[Test]
+    public function updateSongRemovesItsEmptiedGenre(): void
+    {
+        $genre = Genre::factory()->createOne(['name' => 'Rock']);
+        $song = Song::factory()->hasAttached($genre)->createOne();
+
+        $result = $this->service->updateSongs([$song->id], SongUpdateData::make(genre: ''));
+
+        $this->assertModelMissing($genre);
+        self::assertSame([$genre->public_id], $result->removedGenreIds->all());
+    }
+
+    #[Test]
+    public function updateSongKeepsAGenreOtherSongsStillUse(): void
+    {
+        $genre = Genre::factory()->createOne(['name' => 'Rock']);
+        $song = Song::factory()->hasAttached($genre)->createOne();
+        Song::factory()->hasAttached($genre)->createOne();
+
+        $result = $this->service->updateSongs([$song->id], SongUpdateData::make(genre: ''));
+
+        $this->assertModelExists($genre);
+        self::assertCount(0, $result->removedGenreIds);
+    }
+
+    #[Test]
     public function updateMultipleSongsTrackProvided(): void
     {
         $song1 = Song::factory()->createOne(['track' => 1]);
@@ -255,6 +280,20 @@ class SongServiceTest extends TestCase
         $this->assertModelMissing($emptiedAlbum->artist);
         $this->assertModelExists($keptAlbum);
         $this->assertModelExists($keptAlbum->artist);
+    }
+
+    #[Test]
+    public function deleteSongsRemovesTheirEmptyGenres(): void
+    {
+        Event::fake(LibraryChanged::class);
+        Dispatcher::shouldReceive('dispatch');
+
+        $genre = Genre::factory()->createOne();
+        $song = Song::factory()->hasAttached($genre)->createOne();
+
+        $this->service->deleteSongs([$song->id]);
+
+        $this->assertModelMissing($genre);
     }
 
     #[Test]
@@ -473,6 +512,55 @@ class SongServiceTest extends TestCase
         ));
 
         self::assertSame('A1', $song->refresh()->track_label);
+    }
+
+    #[Test]
+    public function createFromScanUsesTheTitleSortTag(): void
+    {
+        $info = app(FileScanner::class)->scan(test_path('songs/full.mp3'));
+        $info->title = 'The Song';
+        $info->titleSort = 'Tagged Sort Title';
+
+        $song = $this->service->createOrUpdateSongFromScan($info, ScanConfiguration::make(owner: create_admin()));
+
+        self::assertSame('Tagged Sort Title', $song->title_sort);
+    }
+
+    #[Test]
+    public function createFromScanMovesTheLeadingArticleWithoutATitleSortTag(): void
+    {
+        $info = app(FileScanner::class)->scan(test_path('songs/full.mp3'));
+        $info->title = 'The Song';
+        $info->titleSort = null;
+
+        $song = $this->service->createOrUpdateSongFromScan($info, ScanConfiguration::make(owner: create_admin()));
+
+        self::assertSame('Song, The', $song->title_sort);
+    }
+
+    #[Test]
+    public function rescanOnlyTheTitleSortUsesTheEditedTitle(): void
+    {
+        $owner = create_admin();
+        $info = app(FileScanner::class)->scan(test_path('songs/full.mp3'));
+        $info->title = 'The Song';
+        $info->titleSort = 'Tagged Sort Title';
+
+        $song = $this->service->createOrUpdateSongFromScan($info, ScanConfiguration::make(owner: $owner));
+        $song->update(['title' => 'An Edited Song']);
+
+        $info->titleSort = null;
+
+        $this->service->createOrUpdateSongFromScan($info, ScanConfiguration::make(
+            owner: $owner,
+            ignores: ScanConfiguration::resolveIgnoredTags([], ['title_sort']),
+            force: true,
+        ));
+
+        $song->refresh();
+
+        self::assertSame('An Edited Song', $song->title);
+        self::assertSame('Edited Song, An', $song->title_sort);
     }
 
     #[Test]

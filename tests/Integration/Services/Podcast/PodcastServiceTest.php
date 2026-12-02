@@ -94,6 +94,14 @@ class PodcastServiceTest extends TestCase
     }
 
     #[Test]
+    public function storeEpisodeSortTitles(): void
+    {
+        $podcast = $this->service->addPodcast('https://example.com/feed.xml', create_user());
+
+        $podcast->episodes->each(static fn (Song $episode) => self::assertSame($episode->title, $episode->title_sort));
+    }
+
+    #[Test]
     public function addPodcastFromAnApplePodcastsLink(): void
     {
         Saloon::fake([
@@ -198,6 +206,31 @@ class PodcastServiceTest extends TestCase
 
         self::assertCount(8, $podcast->episodes);
         self::assertSame('Podcast Feed Parser', $podcast->title);
+    }
+
+    #[Test]
+    public function subscribeUserToObsoletePodcastWhoseFeedIsUnavailable(): void
+    {
+        $this->instance(ClientInterface::class, new Client([
+            'handler' => HandlerStack::create(new MockHandler([new Response(503)])),
+        ]));
+
+        Http::fake([
+            'https://example.com/feed.xml' => Http::response(headers: ['Last-Modified' => now()->toRfc1123String()]),
+        ]);
+
+        $podcast = Podcast::factory()->createOne([
+            'url' => 'https://example.com/feed.xml',
+            'title' => 'My Cool Podcast',
+            'last_synced_at' => now()->subDays(3),
+        ]);
+
+        $user = create_user();
+
+        app(PodcastService::class)->addPodcast('https://example.com/feed.xml', $user);
+
+        self::assertTrue($user->subscribedToPodcast($podcast));
+        self::assertSame('My Cool Podcast', $podcast->fresh()->title);
     }
 
     #[Test]

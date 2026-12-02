@@ -32,7 +32,7 @@ class SongController extends Controller
     public function index(CursorPaginatedListRequest $request)
     {
         return SongResource::collection($this->songRepository->paginate(
-            sortColumns: $request->sort ? explode(',', $request->sort) : ['songs.title'],
+            sortColumns: $request->sort ? explode(',', $request->sort) : ['songs.title_sort'],
             sortDirection: $request->order ?: 'asc',
             strategy: PaginationStrategyResolver::resolve($request),
             scopedUser: $this->user,
@@ -68,6 +68,7 @@ class SongController extends Controller
             'removed' => [
                 'artist_ids' => $result->removedArtistIds->toArray(),
                 'album_ids' => $result->removedAlbumIds->toArray(),
+                'genre_ids' => $result->removedGenreIds->toArray(),
             ],
         ]);
     }

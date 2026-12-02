@@ -27,7 +27,7 @@ php artisan list | grep koel
   koel:license:deactivate     Deactivate the currently active Koel Plus license
   koel:license:status         Check the current Koel Plus license status
   koel:podcasts:sync          Synchronize podcasts.
-  koel:prune                  Remove empty artists and albums
+  koel:prune                  Remove empty artists, albums, and genres
   ...
 ```
 
@@ -269,7 +269,7 @@ php artisan koel:podcasts:sync
 
 ### `koel:prune`
 
-Remove empty artists and albums.
+Remove empty artists, albums, and genres.
 
 #### Usage
 
@@ -294,7 +294,7 @@ php artisan koel:sync [options] # Alias, deprecated
 |------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `O`, `--owner=`  | The ID of the user who should own the newly scanned songs. Defaults to the first admin user.                                                                                  |
 | `P`, `--private` | Whether to make the newly scanned songs private to the user.                                                                                                                  |
-| `I`, `--ignore=` | The comma-separated tags to ignore (exclude) from scanning. Valid tags are `title`, `album`,`artist`, `albumartist`, `track`, `disc`, `year`, `genre`, `lyrics`, and `cover`. |
+| `I`, `--ignore=` | The comma-separated tags to ignore (exclude) from scanning. Valid tags are `title`, `title_sort`, `album`,`artist`, `albumartist`, `track`, `disc`, `year`, `genre`, `lyrics`, and `cover`. |
 | `--only=`       | The comma-separated tags to scan, ignoring all others. Takes the same tags as `--ignore`. Can't be used with `--ignore`. Add `--force` to also rescan unchanged files. |
 | `F`, `--force`   | Force re-scanning even unchanged files.                                                                                                                                       |
 
